@@ -1,0 +1,47 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "vidgrab"
+version = "0.1.0"
+description = "Screen region recorder for Windows (PySide6, MVP)"
+requires-python = ">=3.12"
+dependencies = [
+    "PySide6>=6.7",
+    "mss>=10.2",
+    "numpy>=1.26",
+    "imageio-ffmpeg>=0.5",
+    "pynput>=1.7",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "pytest-qt>=4.4", "ruff>=0.5", "mypy>=1.10"]
+
+[project.scripts]
+vidgrab = "vidgrab.__main__:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "SIM", "N"]
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+mypy_path = "src"
+files = ["src"]
+
+[[tool.mypy.overrides]]
+module = ["imageio_ffmpeg.*", "pynput.*", "mss.*"]
+ignore_missing_imports = true
