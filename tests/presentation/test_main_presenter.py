@@ -532,10 +532,41 @@ def test_open_last_opens_recorded_file_and_folder_opens_output_dir(env: Env) -> 
     assert env.opener.opened == [Path("out.mp4"), Path("videos")]
 
 
+def test_opening_the_last_recording_minimizes_the_window_and_hides_the_frame(env: Env) -> None:
+    env.start_recording()
+    env.presenter.on_start_stop()
+    env.presenter.on_open_last()
+    assert env.view.minimized == 1
+    assert env.frame_region is None
+    env.presenter.on_window_minimized_changed(False)  # brought back from the task bar
+    assert env.frame_region == REGION
+
+
+def test_opening_the_folder_minimizes_the_window(env: Env) -> None:
+    env.select_region()
+    env.presenter.on_open_folder()
+    assert env.opener.opened == [Path("videos")]
+    assert env.view.minimized == 1
+    assert env.frame_region is None
+
+
+def test_window_stays_when_opening_while_recording(env: Env) -> None:
+    env.start_recording()
+    env.presenter.on_start_stop()
+    env.presenter.on_start_stop()  # second recording
+    env.view.minimized = 0
+    env.presenter.on_open_last()
+    env.presenter.on_open_folder()
+    assert env.opener.opened  # the files do open...
+    assert env.view.minimized == 0  # ...but the bar must stay visible during a recording
+    assert env.frame_region == REGION
+
+
 def test_open_failure_is_reported(env: Env) -> None:
     env.opener.error = FileOpenError("no player")
     env.presenter.on_open_folder()
     assert env.view.errors == ["no player"]
+    assert env.view.minimized == 0  # nothing opened: no reason to hide
 
 
 # -- settings ------------------------------------------------------------------------------------

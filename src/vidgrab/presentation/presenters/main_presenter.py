@@ -138,11 +138,12 @@ class MainPresenter:
         self._settings_editor.edit(self._settings, self._settings_saved)
 
     def on_open_last(self) -> None:
-        if self._last_path is not None:
-            self._open(self._last_path)
+        if self._last_path is not None and self._open(self._last_path):
+            self._get_out_of_the_way()
 
     def on_open_folder(self) -> None:
-        self._open(self._settings.output_dir)
+        if self._open(self._settings.output_dir):
+            self._get_out_of_the_way()
 
     def on_minimize(self) -> None:
         if self._recorder.state is not RecorderState.IDLE:
@@ -253,11 +254,18 @@ class MainPresenter:
         self._view.set_elapsed_text(format_elapsed(self._recorder.elapsed_seconds))
         self._refresh_view()
 
-    def _open(self, path: Path) -> None:
+    def _open(self, path: Path) -> bool:
         try:
             self._file_opener.open_path(path)
         except FileOpenError as exc:
             self._view.show_error(str(exc))
+            return False
+        return True
+
+    def _get_out_of_the_way(self) -> None:
+        """Minimize the bar and the frame so they do not cover the player or the folder.
+        Not possible while recording (the same rule as for the minimize button)."""
+        self.on_minimize()
 
     def _region_selected(self, region: Region) -> None:
         self._picking = False
