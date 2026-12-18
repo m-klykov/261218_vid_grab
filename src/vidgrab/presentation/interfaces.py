@@ -109,6 +109,9 @@ class IRegionFrameView(Protocol):
     def bounds_for(self, region: Region) -> Region:
         """Physical bounds of the monitor `region` lives on."""
 
+    def primary_bounds(self) -> Region:
+        """Physical bounds of the primary monitor."""
+
 
 # -- region selection --------------------------------------------------------------------
 

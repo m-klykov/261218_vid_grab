@@ -4,7 +4,7 @@ import logging
 from dataclasses import dataclass
 from pathlib import Path
 
-from vidgrab.domain.geometry import ResizeHandle, move_region, resize_region
+from vidgrab.domain.geometry import ResizeHandle, centered_region, move_region, resize_region
 from vidgrab.domain.models import (
     FileOpenError,
     RecorderError,
@@ -24,6 +24,10 @@ from vidgrab.presentation.interfaces import (
 )
 
 log = logging.getLogger(__name__)
+
+DEFAULT_REGION_SIZE = (640, 360)
+"""Size of the region shown at start-up, so the frame is visible (and obviously
+important) from the first second."""
 
 
 def format_elapsed(seconds: float) -> str:
@@ -85,7 +89,7 @@ class MainPresenter:
         self._ui = ui
 
         self._settings = settings_repo.load()
-        self._region: Region | None = None
+        self._region: Region | None = centered_region(frame.primary_bounds(), *DEFAULT_REGION_SIZE)
         self._picking = False
         self._minimized = False
         self._drag: _Drag | None = None

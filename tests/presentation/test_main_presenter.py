@@ -21,6 +21,7 @@ from vidgrab.presentation.presenters.main_presenter import MainPresenter, format
 
 SCREEN = Region(0, 0, 1920, 1080)
 REGION = Region(100, 200, 300, 200)
+DEFAULT_REGION = Region(640, 360, 640, 360)  # 640x360 centred on SCREEN
 
 # -- fakes ---------------------------------------------------------------------------------
 
@@ -99,6 +100,9 @@ class FakeFrame:
         self.last = FrameCall(region, state, can_resize, can_move)
 
     def bounds_for(self, region: Region) -> Region:
+        return SCREEN
+
+    def primary_bounds(self) -> Region:
         return SCREEN
 
 
@@ -251,14 +255,21 @@ def env() -> Env:
 # -- initial state, region selection ------------------------------------------------------
 
 
-def test_initial_state(env: Env) -> None:
+def test_initial_state_shows_a_default_region_so_the_frame_is_visible(env: Env) -> None:
     assert env.view.state is RecorderState.IDLE
-    assert not env.view.has_region and env.view.anchor is None
-    assert env.frame_region is None
-    assert env.view.region_text == "No region selected"
+    assert env.frame_region == DEFAULT_REGION
+    assert env.view.anchor == DEFAULT_REGION  # the header is attached to it from the start
+    assert env.view.has_region
+    assert env.view.region_text == "640×360 at (640, 360)"
     assert "<f9>" in env.view.hint
     assert not env.view.last_file_available
     assert env.hotkeys.starts == 1
+
+
+def test_can_record_the_default_region_without_selecting_one(env: Env) -> None:
+    env.presenter.on_start_stop()
+    assert env.recorder.started_with is not None
+    assert env.recorder.started_with[0] == DEFAULT_REGION
 
 
 def test_selected_region_is_shown_in_frame_and_header_is_anchored(env: Env) -> None:
@@ -316,12 +327,6 @@ def test_recorder_notification_refreshes_frame(env: Env) -> None:
 
 
 # -- start / stop / pause ---------------------------------------------------------------------
-
-
-def test_start_without_region_shows_error(env: Env) -> None:
-    env.presenter.on_start_stop()
-    assert env.view.errors == ["Select a region to record first."]
-    assert env.recorder.state is RecorderState.IDLE
 
 
 def test_start_uses_region_and_settings(env: Env) -> None:
@@ -458,13 +463,6 @@ def test_resuming_in_the_middle_of_a_move_cancels_the_gesture(env: Env) -> None:
     env.presenter.on_drag_moved(99, 99)
     assert env.frame_region == Region(110, 210, 300, 200)
     assert env.recorder.moves == [(110, 210)]
-
-
-def test_gestures_without_region_are_ignored(env: Env) -> None:
-    env.presenter.on_move_started()
-    env.presenter.on_resize_started(ResizeHandle.N)
-    env.presenter.on_drag_moved(10, 10)
-    assert env.frame_region is None
 
 
 # -- minimize / close ------------------------------------------------------------------------

@@ -101,3 +101,11 @@ def resize_region(
         min_side,
     )
     return Region(left, top, right - left, bottom - top)
+
+
+def centered_region(bounds: Region, width: int, height: int) -> Region:
+    """A `width` x `height` region centred in `bounds`, shrunk to fit if needed and
+    kept even-sized (but never below `MIN_REGION_SIDE`)."""
+    w = max(min(width, bounds.width) & ~1, MIN_REGION_SIDE)
+    h = max(min(height, bounds.height) & ~1, MIN_REGION_SIDE)
+    return Region(bounds.x + (bounds.width - w) // 2, bounds.y + (bounds.height - h) // 2, w, h)

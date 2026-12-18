@@ -1,6 +1,12 @@
 import pytest
 
-from vidgrab.domain.geometry import MIN_REGION_SIDE, ResizeHandle, move_region, resize_region
+from vidgrab.domain.geometry import (
+    MIN_REGION_SIDE,
+    ResizeHandle,
+    centered_region,
+    move_region,
+    resize_region,
+)
 from vidgrab.domain.models import Region
 
 BOUNDS = Region(0, 0, 1920, 1080)
@@ -74,3 +80,20 @@ class TestResize:
         assert r.width >= MIN_REGION_SIDE and r.height >= MIN_REGION_SIDE
         assert r.x >= 0 and r.y >= 0
         assert r.x + r.width <= 1920 and r.y + r.height <= 1080
+
+
+class TestCenteredRegion:
+    def test_is_centred_in_the_bounds(self) -> None:
+        assert centered_region(BOUNDS, 640, 360) == Region(640, 360, 640, 360)
+
+    def test_respects_the_bounds_origin(self) -> None:
+        second = Region(1920, 0, 1280, 720)
+        assert centered_region(second, 640, 360) == Region(2240, 180, 640, 360)
+
+    def test_is_shrunk_to_fit_small_bounds_and_kept_even(self) -> None:
+        r = centered_region(Region(0, 0, 301, 201), 640, 360)
+        assert (r.width, r.height) == (300, 200)
+
+    def test_never_smaller_than_the_minimum(self) -> None:
+        r = centered_region(Region(0, 0, 10, 10), 640, 360)
+        assert (r.width, r.height) == (MIN_REGION_SIDE, MIN_REGION_SIDE)

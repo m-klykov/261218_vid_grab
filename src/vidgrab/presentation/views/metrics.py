@@ -13,5 +13,5 @@ FRAME_BORDER = 3
 CORNER_ZONE = 14
 """Size of the square hit zones in the corners of the frame."""
 
-BAR_GAP = 2
-"""Space between the header bar and the frame margin."""
+HEADER_BORDER = 2
+"""Thickness of the header bar's outline (same colour as the frame, but thinner)."""

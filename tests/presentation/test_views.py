@@ -11,13 +11,14 @@ from pytestqt.qtbot import QtBot
 from vidgrab.domain.geometry import ResizeHandle
 from vidgrab.domain.models import RecorderState, Region
 from vidgrab.presentation.interfaces import SettingsForm
-from vidgrab.presentation.views.main_window import MainWindow
-from vidgrab.presentation.views.metrics import BAR_GAP, FRAME_MARGIN
+from vidgrab.presentation.views.main_window import MainWindow, bar_style
+from vidgrab.presentation.views.metrics import FRAME_BORDER, FRAME_GAP, FRAME_MARGIN
 from vidgrab.presentation.views.qt_dispatcher import QtDispatcher
 from vidgrab.presentation.views.region_frame import _FrameWindow, hit_test
 from vidgrab.presentation.views.region_selector import RegionSelectorView, _ScreenOverlay
 from vidgrab.presentation.views.screen_mapping import physical_bounds
 from vidgrab.presentation.views.settings_dialog import SettingsDialog
+from vidgrab.presentation.views.theme import STATE_COLORS
 
 
 class Recorder:
@@ -141,21 +142,41 @@ def test_header_reports_minimize_and_restore(qtbot: QtBot) -> None:
     qtbot.waitUntil(lambda: ("on_window_minimized_changed", (False,)) in listener.calls)
 
 
-def test_header_sits_above_the_region_or_below_when_there_is_no_room(qtbot: QtBot) -> None:
+def test_header_touches_the_frame_border_without_a_gap(qtbot: QtBot) -> None:
     w = make_window(qtbot)
     screen = QGuiApplication.primaryScreen()
     b = physical_bounds(screen)
     dpr = screen.devicePixelRatio()
-    gap = FRAME_MARGIN + BAR_GAP
+    inset = FRAME_GAP + FRAME_BORDER  # where the frame's visible border starts
 
     middle = Region(b.x + 100, b.y + 300, 200, 100)
     w.place_near(middle)
-    assert w.x() == round(middle.x / dpr) or abs(w.x() - middle.x / dpr) <= 1
-    assert w.y() + w.height() + gap <= middle.y / dpr + 1  # above, clear of the frame
+    assert abs(w.x() - (middle.x / dpr - inset)) <= 1  # flush with the frame's left border
+    assert abs(w.y() + w.height() - (middle.y / dpr - inset)) <= 1  # bottom edge = frame top
+    assert w._attach == "above"
 
-    top = Region(b.x + 100, b.y + 5, 200, 100)
+    top = Region(b.x + 100, b.y + 5, 200, 100)  # no room above: goes under the region
     w.place_near(top)
-    assert w.y() >= (top.y + top.height) / dpr  # below the region
+    assert abs(w.y() - ((top.y + top.height) / dpr + inset)) <= 1
+    assert w._attach == "below"
+
+    w.place_near(None)
+    assert w._attach == "free"
+
+
+def test_header_outline_uses_the_frame_colour_for_each_state(qtbot: QtBot) -> None:
+    w = make_window(qtbot)
+    for state in RecorderState:
+        w.set_state(state, has_region=True)
+        assert STATE_COLORS[state] in w._bar.styleSheet()
+    assert STATE_COLORS[RecorderState.RECORDING] != STATE_COLORS[RecorderState.PAUSED]
+
+
+def test_attached_header_has_no_outline_on_the_side_that_touches_the_frame() -> None:
+    assert "border-bottom: none" in bar_style("#fff", "above")
+    assert "border-top: none" not in bar_style("#fff", "above")
+    assert "border-top: none" in bar_style("#fff", "below")
+    assert "none" not in bar_style("#fff", "free")
 
 
 def test_dragging_the_name_moves_the_region_when_anchored(qtbot: QtBot) -> None:

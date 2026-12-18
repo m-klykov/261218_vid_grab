@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from PySide6.QtCore import Qt
 from PySide6.QtGui import QGuiApplication
 from PySide6.QtWidgets import (
     QCheckBox,
@@ -44,6 +45,10 @@ QToolTip { background: #303134; color: #e8eaed; border: 1px solid #5f6368; }
 """
 
 
+_SHORT_FIELD = 72  # FPS: a number of at most two digits
+_HOTKEY_FIELD = 170
+
+
 class SettingsDialog:
     """Implements `ISettingsView`. Wraps a QDialog; contains no validation logic."""
 
@@ -66,23 +71,31 @@ class SettingsDialog:
         dir_row.addWidget(browse)
         self._template = QLineEdit()
         self._template.setToolTip("{timestamp} is replaced with the start date and time")
-        self._cursor = QCheckBox("Record mouse cursor")
+        self._cursor = QCheckBox()  # the caption is the form row label, like for every field
+        self._fps.setFixedWidth(_SHORT_FIELD)
         self._hk_start = QLineEdit()
         self._hk_pause = QLineEdit()
         for edit in (self._hk_start, self._hk_pause):
+            edit.setFixedWidth(_HOTKEY_FIELD)
             edit.setToolTip("pynput syntax, e.g. <f9> or <ctrl>+<alt>+r")
 
         form = QFormLayout(self._dialog)
+        form.setContentsMargins(22, 20, 22, 18)
+        form.setHorizontalSpacing(18)
+        form.setVerticalSpacing(16)
+        form.setLabelAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
         form.addRow("Frames per second", self._fps)
         form.addRow("Output folder", dir_row)
         form.addRow("File name", self._template)
-        form.addRow("", self._cursor)
+        form.addRow("Record mouse cursor", self._cursor)
         form.addRow("Hotkey: start/stop", self._hk_start)
         form.addRow("Hotkey: pause/resume", self._hk_pause)
         buttons = QDialogButtonBox(
             QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel
         )
         form.addRow(buttons)
+        # The height is dictated by the rows; only the width may be changed by the user.
+        self._dialog.setFixedHeight(self._dialog.sizeHint().height())
 
         browse.clicked.connect(lambda: self._listener and self._listener.on_browse())
         # OK is routed through the presenter (validation); the dialog is closed by `close()`.

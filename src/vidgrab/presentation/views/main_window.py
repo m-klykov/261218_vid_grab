@@ -14,15 +14,15 @@ from vidgrab.domain.models import RecorderState, Region
 from vidgrab.presentation.interfaces import MainViewListener
 from vidgrab.presentation.views import win32
 from vidgrab.presentation.views.icons import RED, make_icon
-from vidgrab.presentation.views.metrics import BAR_GAP, FRAME_MARGIN
+from vidgrab.presentation.views.metrics import FRAME_BORDER, FRAME_GAP, HEADER_BORDER
 from vidgrab.presentation.views.screen_mapping import screen_for_region, to_global_logical_rect
+from vidgrab.presentation.views.theme import STATE_COLORS
 
 _TICK_MS = 200
 _BAR_HEIGHT = 34
 _BUTTON = 28
 
 _STYLE = """
-#bar { background: #202124; border: 1px solid #3c4043; border-radius: 6px; }
 QLabel { color: #e8eaed; }
 #title { font-weight: 600; padding: 0 6px; }
 #timer { font-family: Consolas, monospace; min-width: 48px; }
@@ -30,6 +30,25 @@ QToolButton { border: none; border-radius: 4px; background: transparent; }
 QToolButton:hover:enabled { background: #3c4043; }
 QToolButton:pressed:enabled { background: #4a4d51; }
 """
+
+_RADIUS = 6
+
+
+def bar_style(color: str, attach: str) -> str:
+    """Outline of the bar in the frame's colour. When the bar is attached to the frame,
+    the side that touches it has no outline of its own: the frame's border continues it."""
+    rules = [
+        "background: #202124;",
+        f"border: {HEADER_BORDER}px solid {color};",
+        f"border-radius: {_RADIUS}px;",
+    ]
+    if attach == "above":
+        rules += ["border-bottom: none;", "border-bottom-left-radius: 0;"]
+        rules += ["border-bottom-right-radius: 0;"]
+    elif attach == "below":
+        rules += ["border-top: none;", "border-top-left-radius: 0;", "border-top-right-radius: 0;"]
+    return "#bar { " + " ".join(rules) + " }"
+
 
 _TIMER_COLORS = {
     RecorderState.IDLE: "#e8eaed",
@@ -78,6 +97,8 @@ class MainWindow(QWidget):
         self._press_global = QPointF()
         self._press_window_pos = self.pos()
         self._excluded = False
+        self._state = RecorderState.IDLE
+        self._attach = "free"  # "above" / "below" the frame, or "free"
 
         self._title = _DragHandle("Vidgrab")
         self._title.setObjectName("title")
@@ -95,6 +116,7 @@ class MainWindow(QWidget):
 
         bar = QWidget(self)
         bar.setObjectName("bar")
+        self._bar = bar
         bar.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
         row = QHBoxLayout(bar)
         row.setContentsMargins(6, 2, 4, 2)
@@ -172,6 +194,8 @@ class MainWindow(QWidget):
         for button in (self._region_btn, self._settings_btn, self._minimize_btn, self._close_btn):
             button.setEnabled(idle)
         self._timer_label.setStyleSheet(f"color: {_TIMER_COLORS[state]};")
+        self._state = state
+        self._refresh_bar_style()
 
     def set_region_text(self, text: str) -> None:
         self._region_btn.setToolTip(f"Select region… ({text})")
@@ -188,24 +212,35 @@ class MainWindow(QWidget):
     def set_last_file_available(self, available: bool) -> None:
         self._play_btn.setEnabled(available)
 
+    def _refresh_bar_style(self) -> None:
+        self._bar.setStyleSheet(bar_style(STATE_COLORS[self._state], self._attach))
+
     def place_near(self, region: Region | None) -> None:
         self._anchored = region is not None
         if region is None:
+            self._set_attach("free")
             return
         screen = screen_for_region(region)
         rect = to_global_logical_rect(screen, region)
         area = screen.geometry()
         width, height = self.width(), self.height()
-        x = min(max(round(rect.left()), area.left()), area.right() - width + 1)
-        above = round(rect.top()) - FRAME_MARGIN - BAR_GAP - height
-        below = round(rect.bottom()) + FRAME_MARGIN + BAR_GAP
+        inset = FRAME_GAP + FRAME_BORDER  # the bar touches the frame's visible border
+        x = min(max(round(rect.left() - inset), area.left()), area.right() - width + 1)
+        above = round(rect.top() - inset) - height
+        below = round(rect.bottom() + inset)
         if above >= area.top():
-            y = above
+            y, attach = above, "above"
         elif below + height <= area.bottom() + 1:
-            y = below
+            y, attach = below, "below"
         else:  # no room outside the region: overlap it (the bar is not captured anyway)
-            y = round(rect.top()) + 4
+            y, attach = round(rect.top()) + 4, "free"
+        self._set_attach(attach)
         self.move(x, y)
+
+    def _set_attach(self, attach: str) -> None:
+        if attach != self._attach:
+            self._attach = attach
+            self._refresh_bar_style()
 
     def show_error(self, message: str) -> None:
         QMessageBox.warning(self, "Vidgrab", message)

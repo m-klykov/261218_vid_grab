@@ -4,6 +4,7 @@ from PySide6.QtCore import QPointF, QRect, QRectF, Qt
 from PySide6.QtGui import (
     QColor,
     QCursor,
+    QGuiApplication,
     QMouseEvent,
     QPainter,
     QPaintEvent,
@@ -25,12 +26,9 @@ from vidgrab.presentation.views.screen_mapping import (
     screen_for_region,
     to_global_logical_rect,
 )
+from vidgrab.presentation.views.theme import STATE_COLORS
 
-_COLORS = {
-    RecorderState.IDLE: QColor(154, 160, 166),
-    RecorderState.RECORDING: QColor(229, 57, 53),
-    RecorderState.PAUSED: QColor(251, 192, 45),
-}
+_COLORS = {state: QColor(color) for state, color in STATE_COLORS.items()}
 _HIT_COLOR = QColor(0, 0, 0, 1)  # invisible, but not click-through
 
 _RESIZE_CURSORS = {
@@ -221,3 +219,6 @@ class RegionFrameView:
 
     def bounds_for(self, region: Region) -> Region:
         return physical_bounds(screen_for_region(region))
+
+    def primary_bounds(self) -> Region:
+        return physical_bounds(QGuiApplication.primaryScreen())
