@@ -30,3 +30,23 @@ def test_records_real_screen_to_mp4_with_correct_duration(tmp_path: Path) -> Non
     frames, seconds = imageio_ffmpeg.count_frames_and_secs(str(path))
     assert 2.0 <= seconds <= 3.0, f"expected ~2 s of video, got {seconds}"
     assert abs(frames - seconds * 15) <= 2
+
+
+def test_region_moved_while_paused_keeps_a_valid_fixed_size_video(tmp_path: Path) -> None:
+    service = RecorderService(
+        MssScreenCapturer(), FfmpegVideoWriter(preset="ultrafast"), WinCursorOverlay()
+    )
+    path = service.start(Region(0, 0, 320, 240), RecordingSettings(fps=15, output_dir=tmp_path))
+    time.sleep(0.8)
+    service.pause()
+    service.move_region(60, 40)
+    service.resume()
+    time.sleep(0.8)
+    service.stop()
+
+    frames, seconds = imageio_ffmpeg.count_frames_and_secs(str(path))
+    assert 1.4 <= seconds <= 2.2, f"expected ~1.6 s of video, got {seconds}"
+    reader = imageio_ffmpeg.read_frames(str(path))
+    meta = next(reader)
+    reader.close()
+    assert meta["size"] == (320, 240)  # the frame size never changes mid-video

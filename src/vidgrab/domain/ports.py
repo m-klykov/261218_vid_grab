@@ -54,3 +54,9 @@ class HotkeyService(Protocol):
         """Register global hotkeys. Callbacks arrive on a foreign thread."""
 
     def stop(self) -> None: ...
+
+
+class FileOpener(Protocol):
+    def open_path(self, path: Path) -> None:
+        """Open a file in its default application, or a folder in the file manager.
+        Raises FileOpenError on failure."""

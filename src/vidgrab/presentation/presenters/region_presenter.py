@@ -2,10 +2,11 @@ from __future__ import annotations
 
 from collections.abc import Callable
 
+from vidgrab.domain.geometry import MIN_REGION_SIDE
 from vidgrab.domain.models import Region
 from vidgrab.presentation.interfaces import IRegionSelectorView
 
-MIN_SIDE = 16
+MIN_SIDE = MIN_REGION_SIDE
 """Selections smaller than this (in px) are treated as an accidental click."""
 
 

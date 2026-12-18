@@ -15,16 +15,14 @@ from PySide6.QtWidgets import QWidget
 
 from vidgrab.domain.models import Region
 from vidgrab.presentation.interfaces import RegionSelectorListener
+from vidgrab.presentation.views.screen_mapping import to_local_rect, to_physical
 
 _DIM = QColor(0, 0, 0, 110)
 _BORDER = QColor(0, 160, 255)
 
 
 class _ScreenOverlay(QWidget):
-    """Full-screen overlay for one monitor.
-
-    Qt reports a screen's geometry with a native (physical) top-left and a size
-    divided by the device pixel ratio, so physical = origin + local * dpr."""
+    """Full-screen overlay for one monitor (see `screen_mapping` for the coordinates)."""
 
     def __init__(self, owner: RegionSelectorView, screen: QScreen) -> None:
         super().__init__(
@@ -43,25 +41,13 @@ class _ScreenOverlay(QWidget):
 
     # -- coordinate mapping --------------------------------------------------------------
 
-    @property
-    def _dpr(self) -> float:
-        return self._qscreen.devicePixelRatio()
-
     def to_physical(self, pos: QPointF) -> tuple[int, int]:
-        origin = self._qscreen.geometry().topLeft()
         x = min(max(pos.x(), 0), self.width() - 1)  # clamp: a drag stays on its monitor
         y = min(max(pos.y(), 0), self.height() - 1)
-        return round(origin.x() + x * self._dpr), round(origin.y() + y * self._dpr)
+        return to_physical(self._qscreen, x, y)
 
     def _to_local_rect(self, region: Region) -> QRectF:
-        origin = self._qscreen.geometry().topLeft()
-        dpr = self._dpr
-        return QRectF(
-            (region.x - origin.x()) / dpr,
-            (region.y - origin.y()) / dpr,
-            region.width / dpr,
-            region.height / dpr,
-        )
+        return to_local_rect(self._qscreen, region)
 
     # -- events --------------------------------------------------------------------------
 

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from PySide6.QtGui import QGuiApplication
 from PySide6.QtWidgets import (
     QCheckBox,
     QDialog,
@@ -17,6 +18,31 @@ from PySide6.QtWidgets import (
 from vidgrab.domain.models import MAX_FPS, MIN_FPS
 from vidgrab.presentation.interfaces import SettingsForm, SettingsViewListener
 
+# Dark theme, the same palette as the header bar. Set on the dialog itself so it never
+# depends on (or inherits unreadable colours from) the parent window's stylesheet.
+_STYLE = """
+QDialog { background: #202124; }
+QLabel { color: #e8eaed; }
+QLineEdit, QSpinBox {
+    background: #303134; color: #e8eaed; border: 1px solid #5f6368; border-radius: 4px;
+    padding: 3px 6px; selection-background-color: #8ab4f8; selection-color: #202124;
+}
+QLineEdit:focus, QSpinBox:focus { border-color: #8ab4f8; }
+QCheckBox { color: #e8eaed; spacing: 8px; }
+QCheckBox::indicator {
+    width: 16px; height: 16px; border: 1px solid #5f6368; border-radius: 3px; background: #303134;
+}
+QCheckBox::indicator:checked { background: #8ab4f8; border-color: #8ab4f8; }
+QPushButton {
+    background: #3c4043; color: #e8eaed; border: none; border-radius: 4px; padding: 5px 16px;
+}
+QPushButton:hover { background: #4a4d51; }
+QPushButton:pressed { background: #5f6368; }
+QPushButton:default { background: #8ab4f8; color: #202124; }
+QPushButton:default:hover { background: #a1c3fa; }
+QToolTip { background: #303134; color: #e8eaed; border: 1px solid #5f6368; }
+"""
+
 
 class SettingsDialog:
     """Implements `ISettingsView`. Wraps a QDialog; contains no validation logic."""
@@ -26,9 +52,13 @@ class SettingsDialog:
         self._dialog = QDialog(parent)
         self._dialog.setWindowTitle("Settings")
         self._dialog.setMinimumWidth(460)
+        self._dialog.setStyleSheet(_STYLE)
 
         self._fps = QSpinBox()
         self._fps.setRange(MIN_FPS, MAX_FPS)
+        # Typing, the mouse wheel and Up/Down keys work; styled arrow buttons look broken
+        # in a custom dark theme.
+        self._fps.setButtonSymbols(QSpinBox.ButtonSymbols.NoButtons)
         self._dir = QLineEdit()
         browse = QPushButton("Browse…")
         dir_row = QHBoxLayout()
@@ -72,6 +102,9 @@ class SettingsDialog:
         self._cursor.setChecked(form.record_cursor)
         self._hk_start.setText(form.hotkey_start_stop)
         self._hk_pause.setText(form.hotkey_pause_resume)
+        self._dialog.adjustSize()
+        screen = QGuiApplication.primaryScreen().availableGeometry()
+        self._dialog.move(screen.center() - self._dialog.rect().center())
         self._dialog.open()
 
     def read_form(self) -> SettingsForm:

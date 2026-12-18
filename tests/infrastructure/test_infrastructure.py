@@ -70,3 +70,25 @@ def test_mss_capturer_returns_rgb_frame_of_requested_size() -> None:
     assert frame.dtype == np.uint8
     assert frame.flags.writeable
     assert frame.flags.c_contiguous  # required to pipe frames into ffmpeg
+
+
+class TestWindowsFileOpener:
+    def test_missing_file_raises_file_open_error(self, tmp_path: Path) -> None:
+        from vidgrab.domain.models import FileOpenError
+        from vidgrab.infrastructure.windows_file_opener import WindowsFileOpener
+
+        with pytest.raises(FileOpenError):
+            WindowsFileOpener().open_path(tmp_path / "missing.mp4")
+
+    def test_missing_folder_is_created_before_opening(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        import os
+
+        from vidgrab.infrastructure.windows_file_opener import WindowsFileOpener
+
+        opened: list[Path] = []
+        monkeypatch.setattr(os, "startfile", opened.append, raising=False)
+        target = tmp_path / "new" / "folder"
+        WindowsFileOpener().open_path(target)
+        assert target.is_dir() and opened == [target]

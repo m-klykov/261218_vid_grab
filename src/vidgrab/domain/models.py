@@ -24,6 +24,10 @@ class SettingsError(VidgrabError):
     """Settings are invalid or could not be loaded/saved."""
 
 
+class FileOpenError(VidgrabError):
+    """A file or folder could not be opened with the system's default application."""
+
+
 class RecorderState(Enum):
     IDLE = "idle"
     RECORDING = "recording"

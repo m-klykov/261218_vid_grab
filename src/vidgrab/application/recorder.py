@@ -53,6 +53,7 @@ class RecorderService:
         self._paused_total = 0.0
         self._pause_started: float | None = None
         self._output_path: Path | None = None
+        self._region: Region | None = None
 
     # -- observation ---------------------------------------------------------------------
 
@@ -89,6 +90,7 @@ class RecorderService:
             self._paused_total = 0.0
             self._pause_started = None
             self._output_path = path
+            self._region = region
             self._stop_event.clear()
             self._state = RecorderState.RECORDING
 
@@ -129,6 +131,14 @@ class RecorderService:
             self._state = RecorderState.RECORDING
         self._notify_state(RecorderState.RECORDING)
 
+    def move_region(self, x: int, y: int) -> None:
+        """Relocate the captured area while paused. The size cannot change: the video
+        has a fixed frame size."""
+        with self._lock:
+            if self._state is not RecorderState.PAUSED or self._region is None:
+                raise RecorderError("The region can only be moved while recording is paused")
+            self._region = Region(x, y, self._region.width, self._region.height)
+
     def stop(self) -> Path | None:
         """Finish the file. Idempotent: returns None if nothing was recording."""
         with self._lock:
@@ -163,7 +173,7 @@ class RecorderService:
                 return
             finally:
                 ready.set()
-            self._capture_loop(region, settings)
+            self._capture_loop(settings)
         except Exception as exc:  # runtime failure while recording
             log.exception("Recording failed")
             self._fail(RecorderError(f"Recording failed: {exc}"))
@@ -173,7 +183,7 @@ class RecorderService:
             if opened_capturer:
                 self._safe_close(self._capturer.close)
 
-    def _capture_loop(self, region: Region, settings: RecordingSettings) -> None:
+    def _capture_loop(self, settings: RecordingSettings) -> None:
         period = 1.0 / settings.fps
         t0 = self._clock()
         last_frame: Frame | None = None
@@ -182,6 +192,8 @@ class RecorderService:
             with self._lock:
                 paused = self._state is RecorderState.PAUSED
                 paused_total = self._paused_total
+                region = self._region
+            assert region is not None
             if paused:
                 self._stop_event.wait(_IDLE_POLL_SECONDS)
                 continue

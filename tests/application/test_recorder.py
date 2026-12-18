@@ -18,6 +18,7 @@ class FakeCapturer:
         self.fail_on_open = fail_on_open
         self.fail_after = fail_after
         self.grabs = 0
+        self.regions: list[Region] = []
         self.opened = False
         self.closed = False
 
@@ -28,6 +29,7 @@ class FakeCapturer:
 
     def grab(self, region: Region) -> Frame:
         self.grabs += 1
+        self.regions.append(region)
         if self.fail_after is not None and self.grabs > self.fail_after:
             raise OSError("capture lost")
         return np.zeros((region.height, region.width, 3), dtype=np.uint8)
@@ -217,3 +219,44 @@ def test_existing_file_is_not_overwritten(settings: RecordingSettings, region: R
     path = service.start(region, fixed)
     service.stop()
     assert path.name == "clip_1.mp4"
+
+
+def test_region_can_be_moved_while_paused_and_capture_follows(
+    settings: RecordingSettings,
+) -> None:
+    service, capturer, writer, cursor, _ = make()
+    original = Region(10, 20, 100, 50)
+    service.start(original, settings)
+    wait_until(lambda: writer.frames >= 3)
+
+    service.pause()
+    service.move_region(300, 400)
+    moved = Region(300, 400, 100, 50)
+    service.resume()
+    wait_until(lambda: capturer.regions[-1] == moved)
+    service.stop()
+
+    assert set(capturer.regions) == {original, moved}  # size never changed
+    assert capturer.regions.index(moved) > capturer.regions.index(original)
+
+
+@pytest.mark.parametrize("state", ["idle", "recording"])
+def test_move_region_is_rejected_unless_paused(
+    state: str, settings: RecordingSettings, region: Region
+) -> None:
+    service, *_ = make()
+    if state == "recording":
+        service.start(region, settings)
+    try:
+        with pytest.raises(RecorderError):
+            service.move_region(1, 2)
+    finally:
+        service.stop()
+
+
+def test_elapsed_seconds_is_kept_after_stop(settings: RecordingSettings, region: Region) -> None:
+    service, _, writer, _, _ = make()
+    service.start(region, settings)
+    wait_until(lambda: writer.frames >= 6)
+    service.stop()
+    assert service.elapsed_seconds >= 6 / 60
